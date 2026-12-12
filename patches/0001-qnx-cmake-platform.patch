@@ -1,0 +1,24 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -106,7 +106,9 @@
+ find_package(Threads REQUIRED)
+ 
+ # C compiler-specific settings
+-if(${CMAKE_GENERATOR} MATCHES "MinGW Makefiles")
++if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
++    # The QNX build does not use the upstream host compiler flags.
++elseif(${CMAKE_GENERATOR} MATCHES "MinGW Makefiles")
+     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake_toolchains/mingw.cmake")
+ elseif(CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_C_COMPILER_ID STREQUAL "AppleClang" OR CMAKE_C_COMPILER_ID STREQUAL "GNU")
+     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake_toolchains/clang_or_gcc.cmake")
+@@ -119,7 +121,9 @@
+ 
+ 
+ # Target platform-specific config
+-if(BUILD_ALPINE_MUSL)
++if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
++    include("${PLCTAG_QNX_PLATFORM}")
++elseif(BUILD_ALPINE_MUSL)
+     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake_toolchains/alpine.cmake")
+ elseif(ANDROID_ABI OR ANDROID)
+     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake_toolchains/android.cmake")

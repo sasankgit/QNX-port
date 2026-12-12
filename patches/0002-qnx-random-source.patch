@@ -1,0 +1,47 @@
+--- a/src/utils/random_utils.c
++++ b/src/utils/random_utils.c
+@@ -75,6 +75,44 @@
+ }
+ 
+ 
++#elif defined(__QNXNTO__)
++#    include <errno.h>
++#    include <fcntl.h>
++#    include <stdatomic.h>
++#    include <unistd.h>
++
++uint64_t random_u64(uint64_t upper_bound) {
++    if(upper_bound == 0) { return 0; }
++
++    uint64_t value = 0;
++    unsigned char *bytes = (unsigned char *)&value;
++    size_t received = 0;
++    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC | O_NONBLOCK);
++    if(fd >= 0) {
++        while(received < sizeof(value)) {
++            ssize_t count = read(fd, bytes + received, sizeof(value) - received);
++            if(count < 0 && errno == EINTR) { continue; }
++            if(count <= 0) { break; }
++            received += (size_t)count;
++        }
++        close(fd);
++        if(received == sizeof(value)) { return value % upper_bound; }
++    }
++
++    /* Jitter and connection IDs still need variation on images without random. */
++    static _Atomic uint64_t sequence;
++    struct timespec now = {0};
++    clock_gettime(CLOCK_MONOTONIC, &now);
++    value ^= (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
++    value ^= (uint64_t)(unsigned int)getpid() << 32;
++    value += atomic_fetch_add_explicit(&sequence, 1, memory_order_relaxed) * UINT64_C(0x9e3779b97f4a7c15);
++    /* SplitMix64 finalizer. This fallback is for non-cryptographic use. */
++    value = (value ^ (value >> 30)) * UINT64_C(0xbf58476d1ce4e5b9);
++    value = (value ^ (value >> 27)) * UINT64_C(0x94d049bb133111eb);
++    return (value ^ (value >> 31)) % upper_bound;
++}
++
++
+ #elif defined(_WIN32) || defined(_WIN64)
+ #    include <windows.h>
+ 
